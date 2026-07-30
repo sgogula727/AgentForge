@@ -10,6 +10,21 @@ cp .env.example .env
 
 Replace the Mistral API key placeholder in `.env`. Never commit `.env`.
 
+## Docker
+
+```bash
+docker compose up --build
+```
+
+The frontend runs at `http://localhost:3000` and the backend runs at
+`http://localhost:8000`.
+
+```bash
+docker compose down
+```
+
+PostgreSQL data remains in the `postgres_data` volume.
+
 ## Backend
 
 ```bash
@@ -32,4 +47,19 @@ npm run dev
 
 The frontend runs at `http://localhost:3000`.
 
-Docker and deployment instructions will be added when those features are available.
+## Validation
+
+```bash
+cd backend
+ruff format --check .
+ruff check .
+mypy
+pytest
+```
+
+```bash
+cd frontend
+npm run lint
+npm exec tsc -- --noEmit
+npm run build
+```
