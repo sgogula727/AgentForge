@@ -2,6 +2,14 @@
 
 An open-source project for building visual Mistral workflows.
 
+## Environment
+
+```bash
+cp .env.example .env
+```
+
+Replace the Mistral API key placeholder in `.env`. Never commit `.env`.
+
 ## Backend
 
 ```bash

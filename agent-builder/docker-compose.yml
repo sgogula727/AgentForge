@@ -22,6 +22,11 @@ services:
   backend:
     build:
       context: ./backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://agent_builder:agent_builder@postgres:5432/agent_builder}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      MISTRAL_MODEL: ${MISTRAL_MODEL:-mistral-small-latest}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
