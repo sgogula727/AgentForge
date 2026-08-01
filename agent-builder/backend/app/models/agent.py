@@ -12,6 +12,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 if TYPE_CHECKING:
+    from app.models.agent_version import AgentVersion
+    from app.models.deployment import Deployment
+    from app.models.execution import Execution
     from app.models.user import User
 
 
@@ -43,3 +46,15 @@ class Agent(Base):
         onupdate=func.now(),
     )
     user: Mapped[User] = relationship(back_populates="agents")
+    versions: Mapped[list[AgentVersion]] = relationship(
+        back_populates="agent",
+        cascade="all, delete-orphan",
+    )
+    deployments: Mapped[list[Deployment]] = relationship(
+        back_populates="agent",
+        cascade="all, delete-orphan",
+    )
+    executions: Mapped[list[Execution]] = relationship(
+        back_populates="agent",
+        cascade="all, delete-orphan",
+    )
