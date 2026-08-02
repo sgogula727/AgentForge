@@ -16,6 +16,30 @@ class ProviderResult(TypedDict):
     finish_reason: NotRequired[str | None]
 
 
+class ModelProviderError(Exception):
+    pass
+
+
+class ProviderAuthenticationError(ModelProviderError):
+    pass
+
+
+class ProviderRateLimitError(ModelProviderError):
+    pass
+
+
+class ProviderTimeoutError(ModelProviderError):
+    pass
+
+
+class ProviderRequestError(ModelProviderError):
+    pass
+
+
+class ProviderInvalidResponseError(ModelProviderError):
+    pass
+
+
 class ModelProvider(ABC):
     @abstractmethod
     async def generate(
