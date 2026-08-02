@@ -7,11 +7,16 @@ export function WorkflowNode({ data, selected }: NodeProps<BuilderNode>) {
   const isInput = data.nodeType === "input";
   const isOutput = data.nodeType === "output";
   const isCondition = data.nodeType === "condition";
+  const hasErrors = data.errors.length > 0;
 
   return (
     <div
       className={`min-w-44 rounded-xl border bg-white shadow-sm transition ${
-        selected ? "border-indigo-500 ring-4 ring-indigo-100" : "border-slate-200"
+        hasErrors
+          ? "border-rose-500 ring-4 ring-rose-100"
+          : selected
+            ? "border-indigo-500 ring-4 ring-indigo-100"
+            : "border-slate-200"
       }`}
     >
       {!isInput ? (
@@ -28,6 +33,11 @@ export function WorkflowNode({ data, selected }: NodeProps<BuilderNode>) {
           <p className="mt-0.5 text-[11px] text-slate-500">{definition.description}</p>
         </div>
       </div>
+      {hasErrors ? (
+        <div className="border-t border-rose-100 bg-rose-50 px-4 py-2 text-[11px] font-medium text-rose-700">
+          {data.errors[0]}
+        </div>
+      ) : null}
       {isCondition ? (
         <>
           <Handle

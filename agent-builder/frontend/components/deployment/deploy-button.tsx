@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import type { Deployment } from "@/types/agent";
 
-export function DeployButton({ agentId }: { agentId: string }) {
+export function DeployButton({ agentId, disabled = false }: { agentId: string; disabled?: boolean }) {
   const [status, setStatus] = useState<"idle" | "deploying" | "error">("idle");
   const [error, setError] = useState("");
 
@@ -28,7 +28,7 @@ export function DeployButton({ agentId }: { agentId: string }) {
   return (
     <div className="flex items-center gap-2">
       {error ? <span className="max-w-48 text-right text-xs font-medium text-rose-700">{error}</span> : null}
-      <button type="button" onClick={deploy} disabled={status === "deploying"} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60">
+      <button type="button" onClick={deploy} disabled={disabled || status === "deploying"} title={disabled ? "Resolve workflow issues before deploying" : undefined} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
         {status === "deploying" ? "Deploying" : "Deploy"}
       </button>
     </div>

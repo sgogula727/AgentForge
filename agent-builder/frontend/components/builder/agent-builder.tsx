@@ -25,6 +25,7 @@ import {
 } from "@/components/builder/node-definitions";
 import { NodePalette } from "@/components/builder/node-palette";
 import { WorkflowNode as WorkflowNodeComponent } from "@/components/builder/workflow-node";
+import { validateWorkflow } from "@/lib/workflow-validation";
 import type {
   Agent,
   WorkflowDocument,
@@ -49,6 +50,7 @@ function initialNodes(agent: Agent): BuilderNode[] {
       nodeType: node.type,
       label: nodeDefinitions[node.type].label,
       config: node.config,
+      errors: [],
     },
   }));
 }
@@ -69,6 +71,24 @@ function AgentBuilderCanvas({ agent }: AgentBuilderProps) {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [saveError, setSaveError] = useState("");
   const { screenToFlowPosition } = useReactFlow<BuilderNode, Edge>();
+
+  const workflowJson = useMemo<WorkflowDocument>(() => ({
+    nodes: nodes.map((node) => ({ id: node.id, type: node.data.nodeType, position: node.position, config: node.data.config })),
+    edges: edges.map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      ...(edge.sourceHandle === "true" || edge.sourceHandle === "false" ? { sourceHandle: edge.sourceHandle } : {}),
+    })),
+  }), [edges, nodes]);
+  const validationIssues = useMemo(() => validateWorkflow(workflowJson), [workflowJson]);
+  const renderedNodes = useMemo(() => nodes.map((node) => ({
+    ...node,
+    data: {
+      ...node.data,
+      errors: validationIssues.filter((issue) => issue.nodeId === node.id).map((issue) => issue.message),
+    },
+  })), [nodes, validationIssues]);
 
   const selectedNode = useMemo(
     () => nodes.find((node) => node.id === selectedNodeId) ?? null,
@@ -140,23 +160,6 @@ function AgentBuilderCanvas({ agent }: AgentBuilderProps) {
   }, [selectedNodeId, setEdges, setNodes]);
 
   const saveWorkflow = useCallback(async () => {
-    const workflowJson: WorkflowDocument = {
-      nodes: nodes.map((node) => ({
-        id: node.id,
-        type: node.data.nodeType,
-        position: node.position,
-        config: node.data.config,
-      })),
-      edges: edges.map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        ...(edge.sourceHandle === "true" || edge.sourceHandle === "false"
-          ? { sourceHandle: edge.sourceHandle }
-          : {}),
-      })),
-    };
-
     setSaveStatus("saving");
     setSaveError("");
     try {
@@ -173,7 +176,7 @@ function AgentBuilderCanvas({ agent }: AgentBuilderProps) {
       setSaveStatus("error");
       setSaveError(error instanceof Error ? error.message : "Workflow could not be saved");
     }
-  }, [agent.id, edges, nodes]);
+  }, [agent.id, workflowJson]);
 
   return (
     <main className="flex h-screen min-h-[680px] flex-col overflow-hidden bg-slate-100 text-slate-950">
@@ -200,19 +203,18 @@ function AgentBuilderCanvas({ agent }: AgentBuilderProps) {
             {saveStatus === "saved" ? <p className="font-semibold text-emerald-700">Saved</p> : null}
             {saveStatus === "error" ? <p className="font-semibold text-rose-700">{saveError}</p> : null}
           </div>
-          <Link
-            href={`/agents/${agent.id}/test`}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            Test workflow
-          </Link>
+          {validationIssues.length === 0 ? (
+            <Link href={`/agents/${agent.id}/test`} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Test workflow</Link>
+          ) : (
+            <span title="Resolve workflow issues before testing" className="cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-400">Test workflow</span>
+          )}
           <Link
             href={`/agents/${agent.id}/executions`}
             className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             History
           </Link>
-          <DeployButton agentId={agent.id} />
+          <DeployButton agentId={agent.id} disabled={validationIssues.length > 0} />
           <button
             type="button"
             onClick={saveWorkflow}
@@ -227,7 +229,7 @@ function AgentBuilderCanvas({ agent }: AgentBuilderProps) {
         <NodePalette onAdd={addNode} />
         <section className="min-w-0 flex-1" onDrop={onDrop} onDragOver={(event) => event.preventDefault()}>
           <ReactFlow<BuilderNode, Edge>
-            nodes={nodes}
+            nodes={renderedNodes}
             edges={edges}
             nodeTypes={nodeTypes}
             onNodesChange={onNodesChange}
@@ -252,6 +254,14 @@ function AgentBuilderCanvas({ agent }: AgentBuilderProps) {
             <MiniMap pannable zoomable nodeColor="#6366f1" />
           </ReactFlow>
         </section>
+        {validationIssues.length > 0 ? (
+          <div className="absolute bottom-6 left-72 z-10 max-h-48 w-96 overflow-auto rounded-xl border border-rose-200 bg-white p-4 shadow-xl">
+            <p className="text-sm font-bold text-rose-800">{validationIssues.length} workflow {validationIssues.length === 1 ? "issue" : "issues"}</p>
+            <ul className="mt-2 space-y-1 text-xs text-rose-700">
+              {validationIssues.slice(0, 6).map((issue, index) => <li key={`${issue.nodeId}-${index}`}>{issue.message}</li>)}
+            </ul>
+          </div>
+        ) : null}
         <NodeConfigPanel
           node={selectedNode}
           onChange={updateSelectedConfig}

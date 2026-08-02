@@ -10,9 +10,11 @@ import type {
   ExecutionStatus,
   NodeExecutionResult,
 } from "@/types/agent";
+import type { WorkflowIssue } from "@/lib/workflow-validation";
 
 type ExecutionPanelProps = {
   agent: Agent;
+  validationIssues: WorkflowIssue[];
 };
 
 type RunState = {
@@ -59,13 +61,13 @@ function responseError(payload: unknown): { message: string; executionId: string
   return { message: "Workflow execution failed", executionId: null };
 }
 
-export function ExecutionPanel({ agent }: ExecutionPanelProps) {
+export function ExecutionPanel({ agent, validationIssues }: ExecutionPanelProps) {
   const [input, setInput] = useState("");
   const [runState, setRunState] = useState<RunState>(initialRunState);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (input.trim().length === 0 || runState.status === "running") {
+    if (input.trim().length === 0 || runState.status === "running" || validationIssues.length > 0) {
       return;
     }
     setRunState({ status: "running", result: null, failedExecution: null, error: "" });
@@ -144,6 +146,14 @@ export function ExecutionPanel({ agent }: ExecutionPanelProps) {
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            {validationIssues.length > 0 ? (
+              <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4" role="alert">
+                <p className="text-sm font-semibold text-rose-800">Workflow is not ready to run</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-rose-700">
+                  {validationIssues.map((issue, index) => <li key={`${issue.nodeId}-${index}`}>{issue.message}</li>)}
+                </ul>
+              </div>
+            ) : null}
             <form onSubmit={submit}>
               <label className="block text-sm font-semibold text-slate-800" htmlFor="test-input">
                 Test input
@@ -158,7 +168,7 @@ export function ExecutionPanel({ agent }: ExecutionPanelProps) {
               />
               <button
                 type="submit"
-                disabled={input.trim().length === 0 || runState.status === "running"}
+                disabled={input.trim().length === 0 || runState.status === "running" || validationIssues.length > 0}
                 className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {runState.status === "running" ? "Running workflow" : "Run workflow"}

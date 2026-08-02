@@ -6,6 +6,7 @@ export type BuilderNodeData = {
   nodeType: WorkflowNodeType;
   label: string;
   config: WorkflowNodeConfig;
+  errors: string[];
 } & Record<string, unknown>;
 
 export type BuilderNode = Node<BuilderNodeData, "workflow">;
@@ -82,6 +83,7 @@ export function createBuilderNode(
       nodeType,
       label: definition.label,
       config: defaultNodeConfig(nodeType),
+      errors: [],
     },
   };
 }

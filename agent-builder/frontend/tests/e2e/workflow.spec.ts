@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+
+const backendUrl = process.env.PLAYWRIGHT_BACKEND_URL ?? "http://localhost:8000";
+
+test("builds, runs, deploys, and invokes a workflow", async ({ page, request }) => {
+  const created = await request.post(`${backendUrl}/api/agents`, {
+    data: {
+      userId: "00000000-0000-0000-0000-000000000001",
+      name: `Browser workflow ${Date.now()}`,
+      workflowJson: {
+        nodes: [
+          { id: "input-1", type: "input", position: { x: 0, y: 0 }, config: { variableName: "value" } },
+          { id: "tool-1", type: "tool", position: { x: 250, y: 0 }, config: { tool: "calculator", expression: "{value} * 2" } },
+          { id: "output-1", type: "output", position: { x: 500, y: 0 }, config: {} },
+        ],
+        edges: [
+          { id: "edge-1", source: "input-1", target: "tool-1" },
+          { id: "edge-2", source: "tool-1", target: "output-1" },
+        ],
+      },
+    },
+  });
+  expect(created.ok()).toBeTruthy();
+  const agent = await created.json() as { id: string };
+
+  try {
+    await page.goto(`/agents/${agent.id}`);
+    await expect(page.getByText("0 workflow issues")).toHaveCount(0);
+    await page.getByRole("link", { name: "Test workflow" }).click();
+    await page.getByLabel("Test input").fill("21");
+    await page.getByRole("button", { name: "Run workflow" }).click();
+    await expect(page.locator("pre").filter({ hasText: "42" }).first()).toBeVisible();
+    await page.getByRole("link", { name: "Builder" }).click();
+    await page.getByRole("button", { name: "Deploy", exact: true }).click();
+    await expect(page.getByText("Immutable deployment")).toBeVisible();
+    await page.getByPlaceholder("Enter deployment input").fill("7");
+    await page.getByRole("button", { name: "Invoke deployment" }).click();
+    await expect(page.locator("pre").filter({ hasText: "14" }).last()).toBeVisible();
+  } finally {
+    await request.delete(`${backendUrl}/api/agents/${agent.id}`);
+  }
+});
+
+test("shows actionable validation for an empty workflow", async ({ page }) => {
+  await page.goto("/agents/new");
+  await page.getByLabel("Agent name").fill(`Invalid workflow ${Date.now()}`);
+  await page.getByRole("button", { name: "Create agent" }).click();
+  await expect(page).toHaveURL("/");
+  const card = page.getByRole("link", { name: /Invalid workflow/ }).first();
+  const href = await card.getAttribute("href");
+  await card.click();
+  await expect(page.getByText("Workflow must contain exactly one Input node")).toBeVisible();
+  await expect(page.getByText("Workflow must contain at least one Output node")).toBeVisible();
+  await expect(page.getByText("Test workflow")).toHaveAttribute("title", "Resolve workflow issues before testing");
+  if (href) {
+    const agentId = href.split("/").pop();
+    await page.request.delete(`${backendUrl}/api/agents/${agentId}`);
+  }
+});

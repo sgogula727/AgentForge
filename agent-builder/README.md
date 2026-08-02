@@ -116,6 +116,8 @@ npm run lint
 npx tsc --noEmit
 npm run build
 npm audit --audit-level=high
+npx playwright install chromium
+npm run test:e2e
 ```
 
 Docker Compose:
