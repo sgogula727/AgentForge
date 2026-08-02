@@ -12,6 +12,7 @@ from app.database import get_database_session
 from app.models import Agent, Deployment
 from app.providers import ModelProvider
 from app.providers.dependencies import get_model_provider
+from app.rate_limit import enforce_workflow_rate_limit
 from app.redis import get_redis_client
 from app.schemas import (
     DeploymentInvokeRequest,
@@ -68,6 +69,7 @@ async def invoke_deployment(
     session: DatabaseSession,
     redis: RedisClient,
     provider: ModelProviderDependency,
+    _: Annotated[None, Depends(enforce_workflow_rate_limit)],
 ) -> DeploymentInvokeResponse:
     deployment = await load_deployment(
         session,

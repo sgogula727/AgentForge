@@ -10,6 +10,7 @@ from app.database import get_database_session
 from app.models import Agent, User
 from app.providers import ModelProvider
 from app.providers.dependencies import get_model_provider
+from app.rate_limit import enforce_workflow_rate_limit
 from app.redis import get_redis_client
 from app.schemas import (
     AgentCreate,
@@ -71,6 +72,7 @@ async def run_agent(
     session: DatabaseSession,
     redis: RedisClient,
     provider: ModelProviderDependency,
+    _: Annotated[None, Depends(enforce_workflow_rate_limit)],
 ) -> AgentRunResponse:
     agent = await get_agent_or_404(agent_id, session)
     service = ExecutionService(session, redis, provider)

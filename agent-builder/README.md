@@ -1,65 +1,143 @@
 # Visual Agent Builder
 
-An open-source project for building visual Mistral workflows.
+An open-source visual workflow builder for Mistral-powered agents. The MVP supports Input, Prompt, LLM, Calculator, HTTP GET, Condition, and Output nodes with PostgreSQL persistence, Redis temporary state, immutable deployments, and API invocation.
 
-## Environment
+## Requirements
+
+- Docker Desktop with Docker Compose
+- A Mistral API key
+- Node.js 22 and Python 3.12 only when running services outside Docker
+
+## Start with Docker
+
+Create a local environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Replace the Mistral API key placeholder in `.env`. Never commit `.env`.
-
-## Docker
+Set `MISTRAL_API_KEY` and `MISTRAL_MODEL` in `.env`, then start the stack:
 
 ```bash
 docker compose up --build
 ```
 
-The frontend runs at `http://localhost:3000` and the backend runs at
-`http://localhost:8000`.
+The migration service applies Alembic migrations before the backend starts. Open:
+
+- Frontend: `http://localhost:3000`
+- Backend API: `http://localhost:8000`
+- API schema: `http://localhost:8000/docs`
+
+Stop the services with:
 
 ```bash
 docker compose down
 ```
 
-PostgreSQL data remains in the `postgres_data` volume.
+PostgreSQL data remains in the `postgres_data` volume. Remove that volume only when you intentionally want to erase local database data.
 
-## Backend
+## Build a workflow
+
+1. Open the dashboard and create an agent.
+2. Add nodes to the canvas and connect them from Input to one or more Output nodes.
+3. Select each node and complete its configuration.
+4. Save the workflow.
+5. Open Test workflow and submit an input.
+6. Review the final output and node execution history.
+7. Return to the builder and select Deploy.
+
+LLM nodes use only Mistral. The model field must contain a model available to the configured Mistral account.
+
+## Invoke a deployment
+
+Deploying creates an immutable agent version and a unique deployment key. The deployment page displays both the endpoint and a built-in invocation form.
+
+```bash
+curl --request POST \
+  --header "Content-Type: application/json" \
+  --data '{"input":"User message"}' \
+  http://localhost:8000/api/deployments/DEPLOYMENT_KEY/invoke
+```
+
+Successful response:
+
+```json
+{
+  "executionId": "execution-id",
+  "output": "Agent response",
+  "status": "completed"
+}
+```
+
+Workflow runs and deployment invocations share a Redis-backed per-client rate limit. Configure it with `RATE_LIMIT_REQUESTS` and `RATE_LIMIT_WINDOW_SECONDS`.
+
+## Backend development
+
+Start PostgreSQL and Redis, then install and run the backend:
 
 ```bash
 cd backend
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-The backend runs at `http://localhost:8000`.
+For host-based backend development, use database and Redis URLs that point to `localhost` instead of Docker service names.
 
-## Frontend
+## Frontend development
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-The frontend runs at `http://localhost:3000`.
+Set `BACKEND_API_URL=http://localhost:8000` when the frontend runs on the host.
 
 ## Validation
 
+Backend:
+
 ```bash
 cd backend
-ruff format --check .
-ruff check .
-mypy
+ruff format --check app tests
+ruff check app tests
+mypy app tests
 pytest
 ```
+
+Frontend:
 
 ```bash
 cd frontend
 npm run lint
-npm exec tsc -- --noEmit
+npx tsc --noEmit
 npm run build
+npm audit --audit-level=high
 ```
+
+Docker Compose:
+
+```bash
+docker compose config --quiet
+docker compose up --build --wait
+docker compose ps
+```
+
+## Deployment
+
+Build the frontend and backend images from their Dockerfiles, provide production PostgreSQL and Redis URLs, run `alembic upgrade head` as a release step, and then start the backend and frontend containers. Use a secret manager for `MISTRAL_API_KEY` and database credentials. Do not place credentials in images, source control, or frontend environment variables.
+
+Terminate TLS at the hosting platform or reverse proxy. Restrict public access to PostgreSQL and Redis. The included Compose file is intended for local development and exposes database ports for convenience.
+
+## Security behavior
+
+- Mistral credentials remain backend-only.
+- Calculator expressions cannot execute Python or JavaScript.
+- HTTP tools accept only HTTP and HTTPS, block non-public destinations, revalidate redirects, limit redirects, enforce timeouts, and cap response size.
+- Workflow execution is limited to 20 executed nodes.
+- Redis is required for execution state and rate limiting.
+- PostgreSQL is the permanent source of truth.
+- Deployments always invoke their immutable saved version.

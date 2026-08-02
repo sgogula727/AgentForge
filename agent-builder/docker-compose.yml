@@ -28,7 +28,9 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://agent_builder:agent_builder@postgres:5432/agent_builder}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
-      MISTRAL_MODEL: ${MISTRAL_MODEL:-mistral-small-latest}
+      MISTRAL_MODEL: ${MISTRAL_MODEL:-}
+      RATE_LIMIT_REQUESTS: ${RATE_LIMIT_REQUESTS:-30}
+      RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -36,6 +38,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -47,6 +51,20 @@ services:
       retries: 5
       start_period: 10s
     restart: unless-stopped
+
+  migrate:
+    build:
+      context: ./backend
+    command:
+      - alembic
+      - upgrade
+      - head
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://agent_builder:agent_builder@postgres:5432/agent_builder}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
 
   postgres:
     image: postgres:17-alpine

@@ -80,6 +80,7 @@ def test_invokes_immutable_deployment(monkeypatch: MonkeyPatch) -> None:
             cast(AsyncSession, object()),
             cast(Redis, object()),
             cast(ModelProvider, object()),
+            None,
         )
     )
 
