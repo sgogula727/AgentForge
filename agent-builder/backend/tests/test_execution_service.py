@@ -201,6 +201,29 @@ def test_persists_failed_execution_and_steps() -> None:
     ]
 
 
+def test_persists_workflow_validation_failure() -> None:
+    session = FakeSession()
+    redis = FakeRedis()
+    service = make_service(session, redis, ExecutionProvider())
+    agent = make_agent()
+    agent.workflow_json["nodes"][2]["config"]["model"] = ""
+
+    with pytest.raises(ExecutionRunFailed, match="at least 1 character") as captured:
+        asyncio.run(service.run(agent, "Hello"))
+
+    execution = next(item for item in session.added if isinstance(item, Execution))
+    steps = [item for item in session.added if isinstance(item, ExecutionStep)]
+    assert captured.value.execution_id == execution.id
+    assert execution.status == "failed"
+    assert execution.completed_at is not None
+    assert execution.error_message == "String should have at least 1 character"
+    assert steps == []
+    assert [json.loads(value)["status"] for _, value, _ in redis.values] == [
+        "running",
+        "failed",
+    ]
+
+
 def test_requires_redis_before_persisting_or_running() -> None:
     session = FakeSession()
     redis = FakeRedis(RedisConnectionError("unavailable"))

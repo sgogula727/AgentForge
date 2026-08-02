@@ -14,6 +14,7 @@ from app.workflow import (
     WorkflowExecutionError,
     WorkflowExecutionResult,
     WorkflowExecutor,
+    WorkflowValidationError,
 )
 
 EXECUTION_STATUS_TTL_SECONDS = 3600
@@ -71,7 +72,7 @@ class ExecutionService:
                 workflow_json or agent.workflow_json,
                 input_value,
             )
-        except WorkflowExecutionError as error:
+        except (WorkflowExecutionError, WorkflowValidationError) as error:
             await self._record_failure(execution, error)
             raise ExecutionRunFailed(execution.id, str(error)) from error
 
@@ -108,14 +109,13 @@ class ExecutionService:
     async def _record_failure(
         self,
         execution: Execution,
-        error: WorkflowExecutionError,
+        error: WorkflowExecutionError | WorkflowValidationError,
     ) -> None:
         execution.status = "failed"
         execution.error_message = str(error)
         execution.completed_at = datetime.now(UTC)
-        self._session.add_all(
-            [self._create_step(execution.id, step) for step in error.steps]
-        )
+        steps = error.steps if isinstance(error, WorkflowExecutionError) else []
+        self._session.add_all([self._create_step(execution.id, step) for step in steps])
         await self._session.commit()
         await self._set_temporary_status(execution.id, "failed")
 
