@@ -1,5 +1,7 @@
 # Visual Agent Builder
 
+[![CI](https://github.com/sgogula727/AIAgentBuilder/actions/workflows/ci.yml/badge.svg)](https://github.com/sgogula727/AIAgentBuilder/actions/workflows/ci.yml)
+
 An open-source visual workflow builder for Mistral-powered agents. The MVP supports Input, Prompt, LLM, Calculator, HTTP GET, Condition, and Output nodes with PostgreSQL persistence, Redis temporary state, immutable deployments, and API invocation.
 
 ## Requirements
@@ -101,6 +103,8 @@ npm run dev
 Set `BACKEND_API_URL=http://localhost:8000` when the frontend runs on the host.
 
 ## Validation
+
+GitHub Actions runs the backend, frontend, Docker, and Chromium checks for every push and pull request. The same checks can be run locally below.
 
 Backend:
 
