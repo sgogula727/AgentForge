@@ -36,6 +36,14 @@ test("builds, runs, deploys, and invokes a workflow", async ({ page, request }) 
     await page.getByPlaceholder("Enter deployment input").fill("7");
     await page.getByRole("button", { name: "Invoke deployment" }).click();
     await expect(page.locator("pre").filter({ hasText: "14" }).last()).toBeVisible();
+    await page.goto(`/agents/${agent.id}/executions`);
+    await expect(page.getByRole("heading", { name: "Execution history" })).toBeVisible();
+    await page.getByRole("link", { name: "completed", exact: true }).click();
+    await expect(page.getByText("2 matching executions")).toBeVisible();
+    await page.getByRole("link", { name: /View details/ }).first().click();
+    await expect(page.getByText("Execution details", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Node execution steps" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /tool-1/ })).toBeVisible();
   } finally {
     await request.delete(`${backendUrl}/api/agents/${agent.id}`);
   }

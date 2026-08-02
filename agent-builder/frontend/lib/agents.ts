@@ -5,6 +5,7 @@ import type {
   AgentCreateInput,
   Deployment,
   Execution,
+  ExecutionPage,
   WorkflowDocument,
 } from "@/types/agent";
 
@@ -85,14 +86,22 @@ export async function getExecution(executionId: string): Promise<Execution | nul
   return (await response.json()) as Execution;
 }
 
-export async function getAgentExecutions(agentId: string): Promise<Execution[]> {
-  const response = await fetch(`${backendApiUrl}/api/agents/${agentId}/executions`, {
+export async function getAgentExecutions(
+  agentId: string,
+  options: { page?: number; pageSize?: number; status?: string } = {},
+): Promise<ExecutionPage> {
+  const parameters = new URLSearchParams({
+    page: String(options.page ?? 1),
+    pageSize: String(options.pageSize ?? 10),
+  });
+  if (options.status) parameters.set("status", options.status);
+  const response = await fetch(`${backendApiUrl}/api/agents/${agentId}/executions?${parameters}`, {
     cache: "no-store",
   });
   if (!response.ok) {
     throw new Error(`Execution request failed with status ${response.status}`);
   }
-  return (await response.json()) as Execution[];
+  return (await response.json()) as ExecutionPage;
 }
 
 export async function deployAgent(agentId: string): Promise<Response> {

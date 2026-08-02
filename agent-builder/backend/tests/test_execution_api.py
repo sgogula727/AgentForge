@@ -6,12 +6,14 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from pytest import MonkeyPatch
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.agents import run_agent
+from app.database import get_database_session
 from app.main import app
 from app.providers import ModelProvider
 from app.redis import get_redis_client
@@ -24,12 +26,67 @@ class UnavailableRedis:
         raise RedisConnectionError("unavailable")
 
 
+class EmptyScalars:
+    def all(self) -> list[object]:
+        return []
+
+
+class PaginationSession:
+    async def get(self, model: object, identity: object) -> object:
+        return SimpleNamespace(id=identity)
+
+    async def scalar(self, statement: object) -> int:
+        return 21
+
+    async def scalars(self, statement: object) -> EmptyScalars:
+        return EmptyScalars()
+
+
 def test_execution_routes_are_registered() -> None:
     paths = app.openapi()["paths"]
 
     assert "post" in paths["/api/agents/{agent_id}/run"]
     assert "get" in paths["/api/executions/{execution_id}"]
     assert "get" in paths["/api/agents/{agent_id}/executions"]
+
+
+def test_execution_history_is_paginated() -> None:
+    async def override_session() -> AsyncIterator[PaginationSession]:
+        yield PaginationSession()
+
+    app.dependency_overrides[get_database_session] = override_session
+    client = TestClient(app)
+    try:
+        response = client.get(
+            f"/api/agents/{uuid4()}/executions?page=2&pageSize=10&status=completed"
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [],
+        "page": 2,
+        "pageSize": 10,
+        "total": 21,
+        "totalPages": 3,
+    }
+
+
+def test_execution_history_rejects_invalid_filters() -> None:
+    async def override_session() -> AsyncIterator[PaginationSession]:
+        yield PaginationSession()
+
+    app.dependency_overrides[get_database_session] = override_session
+    client = TestClient(app)
+    try:
+        response = client.get(
+            f"/api/agents/{uuid4()}/executions?page=0&pageSize=100&status=unknown"
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 422
 
 
 def test_redis_dependency_returns_clear_unavailable_error(

@@ -60,3 +60,11 @@ class ExecutionRead(ExecutionSchema):
     started_at: datetime
     completed_at: datetime | None
     steps: list[ExecutionStepRead] = Field(default_factory=list)
+
+
+class ExecutionPage(ExecutionSchema):
+    items: list[ExecutionRead]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int

@@ -102,6 +102,14 @@ export type Execution = {
   steps: ExecutionStep[];
 };
 
+export type ExecutionPage = {
+  items: Execution[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+
 export type Deployment = {
   id: string;
   agentId: string;

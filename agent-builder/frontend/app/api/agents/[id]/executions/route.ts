@@ -2,10 +2,15 @@ import { getAgentExecutions } from "@/lib/agents";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export async function GET(_: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   try {
     const { id } = await context.params;
-    return Response.json(await getAgentExecutions(id));
+    const parameters = new URL(request.url).searchParams;
+    return Response.json(await getAgentExecutions(id, {
+      page: Number(parameters.get("page") ?? 1),
+      pageSize: Number(parameters.get("pageSize") ?? 10),
+      status: parameters.get("status") ?? undefined,
+    }));
   } catch {
     return Response.json({ detail: "Execution service is unavailable" }, { status: 503 });
   }
