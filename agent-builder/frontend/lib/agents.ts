@@ -1,6 +1,11 @@
 import "server-only";
 
-import type { Agent, AgentCreateInput, WorkflowDocument } from "@/types/agent";
+import type {
+  Agent,
+  AgentCreateInput,
+  Execution,
+  WorkflowDocument,
+} from "@/types/agent";
 
 const backendApiUrl = process.env.BACKEND_API_URL ?? "http://localhost:8000";
 
@@ -55,4 +60,26 @@ export async function updateAgentWorkflow(
     body: JSON.stringify({ workflowJson }),
     cache: "no-store",
   });
+}
+
+export async function runAgent(agentId: string, input: string): Promise<Response> {
+  return fetch(`${backendApiUrl}/api/agents/${agentId}/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ input }),
+    cache: "no-store",
+  });
+}
+
+export async function getExecution(executionId: string): Promise<Execution | null> {
+  const response = await fetch(`${backendApiUrl}/api/executions/${executionId}`, {
+    cache: "no-store",
+  });
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`Execution request failed with status ${response.status}`);
+  }
+  return (await response.json()) as Execution;
 }

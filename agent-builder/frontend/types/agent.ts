@@ -44,3 +44,60 @@ export type AgentCreateInput = {
   name: string;
   description: string | null;
 };
+
+export type ExecutionStatus = "pending" | "running" | "completed" | "failed" | "skipped";
+
+export type TokenUsage = {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+};
+
+export type NodeExecutionResult = {
+  nodeId: string;
+  nodeType: string;
+  status: ExecutionStatus;
+  input: unknown;
+  output?: unknown;
+  errorMessage?: string | null;
+  durationMs: number;
+};
+
+export type AgentRunResult = {
+  executionId: string;
+  output: string;
+  status: "completed";
+  modelName: string | null;
+  usage: TokenUsage | null;
+  durationMs: number;
+  steps: NodeExecutionResult[];
+};
+
+export type ExecutionStep = {
+  id: string;
+  nodeId: string;
+  nodeType: string;
+  status: ExecutionStatus;
+  inputJson: Record<string, unknown> | null;
+  outputJson: Record<string, unknown> | null;
+  errorMessage: string | null;
+  durationMs: number | null;
+  createdAt: string;
+};
+
+export type Execution = {
+  id: string;
+  agentId: string;
+  deploymentId: string | null;
+  status: Exclude<ExecutionStatus, "skipped">;
+  inputJson: Record<string, unknown>;
+  outputJson: Record<string, unknown> | null;
+  errorMessage: string | null;
+  modelName: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  startedAt: string;
+  completedAt: string | null;
+  steps: ExecutionStep[];
+};
