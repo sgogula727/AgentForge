@@ -157,6 +157,28 @@ def test_persists_successful_execution_and_steps() -> None:
     assert all(expiration == 3600 for _, _, expiration in redis.values)
 
 
+def test_runs_immutable_deployment_workflow() -> None:
+    session = FakeSession()
+    redis = FakeRedis()
+    service = make_service(session, redis, ExecutionProvider())
+    agent = make_agent()
+    agent.workflow_json = {"nodes": [], "edges": []}
+    deployment_id = uuid4()
+
+    response = asyncio.run(
+        service.run(
+            agent,
+            "Hello",
+            deployment_id=deployment_id,
+            workflow_json=workflow(),
+        )
+    )
+
+    execution = next(item for item in session.added if isinstance(item, Execution))
+    assert response.output == "Stored answer"
+    assert execution.deployment_id == deployment_id
+
+
 def test_persists_failed_execution_and_steps() -> None:
     session = FakeSession()
     redis = FakeRedis()

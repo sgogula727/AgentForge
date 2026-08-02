@@ -3,6 +3,7 @@ import "server-only";
 import type {
   Agent,
   AgentCreateInput,
+  Deployment,
   Execution,
   WorkflowDocument,
 } from "@/types/agent";
@@ -82,4 +83,43 @@ export async function getExecution(executionId: string): Promise<Execution | nul
     throw new Error(`Execution request failed with status ${response.status}`);
   }
   return (await response.json()) as Execution;
+}
+
+export async function getAgentExecutions(agentId: string): Promise<Execution[]> {
+  const response = await fetch(`${backendApiUrl}/api/agents/${agentId}/executions`, {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Execution request failed with status ${response.status}`);
+  }
+  return (await response.json()) as Execution[];
+}
+
+export async function deployAgent(agentId: string): Promise<Response> {
+  return fetch(`${backendApiUrl}/api/agents/${agentId}/deploy`, {
+    method: "POST",
+    cache: "no-store",
+  });
+}
+
+export async function getDeployment(deploymentId: string): Promise<Deployment | null> {
+  const response = await fetch(`${backendApiUrl}/api/deployments/${deploymentId}`, {
+    cache: "no-store",
+  });
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`Deployment request failed with status ${response.status}`);
+  }
+  return (await response.json()) as Deployment;
+}
+
+export async function invokeDeployment(deploymentKey: string, input: string): Promise<Response> {
+  return fetch(`${backendApiUrl}/api/deployments/${deploymentKey}/invoke`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ input }),
+    cache: "no-store",
+  });
 }

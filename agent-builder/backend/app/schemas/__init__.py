@@ -1,4 +1,9 @@
 from app.schemas.agent import AgentCreate, AgentRead, AgentUpdate, WorkflowDocument
+from app.schemas.deployment import (
+    DeploymentInvokeRequest,
+    DeploymentInvokeResponse,
+    DeploymentRead,
+)
 from app.schemas.execution import (
     AgentRunRequest,
     AgentRunResponse,
@@ -12,6 +17,9 @@ __all__ = [
     "AgentRunRequest",
     "AgentRunResponse",
     "AgentUpdate",
+    "DeploymentInvokeRequest",
+    "DeploymentInvokeResponse",
+    "DeploymentRead",
     "ExecutionRead",
     "ExecutionStepRead",
     "WorkflowDocument",

@@ -101,3 +101,19 @@ export type Execution = {
   completedAt: string | null;
   steps: ExecutionStep[];
 };
+
+export type Deployment = {
+  id: string;
+  agentId: string;
+  agentVersionId: string;
+  versionNumber: number;
+  deploymentKey: string;
+  status: string;
+  createdAt: string;
+};
+
+export type DeploymentInvokeResult = {
+  executionId: string;
+  output: string;
+  status: "completed";
+};

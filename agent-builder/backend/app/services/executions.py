@@ -40,11 +40,17 @@ class ExecutionService:
         self._redis = redis
         self._executor = WorkflowExecutor(provider)
 
-    async def run(self, agent: Agent, input_value: str) -> AgentRunResponse:
+    async def run(
+        self,
+        agent: Agent,
+        input_value: str,
+        deployment_id: UUID | None = None,
+        workflow_json: dict[str, object] | None = None,
+    ) -> AgentRunResponse:
         execution = Execution(
             id=uuid4(),
             agent_id=agent.id,
-            deployment_id=None,
+            deployment_id=deployment_id,
             status="running",
             input_json={"input": input_value},
             output_json=None,
@@ -61,7 +67,10 @@ class ExecutionService:
         await self._session.commit()
 
         try:
-            result = await self._executor.execute(agent.workflow_json, input_value)
+            result = await self._executor.execute(
+                workflow_json or agent.workflow_json,
+                input_value,
+            )
         except WorkflowExecutionError as error:
             await self._record_failure(execution, error)
             raise ExecutionRunFailed(execution.id, str(error)) from error

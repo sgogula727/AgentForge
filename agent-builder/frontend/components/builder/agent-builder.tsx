@@ -17,6 +17,7 @@ import Link from "next/link";
 import { DragEvent, useCallback, useMemo, useState } from "react";
 
 import { NodeConfigPanel } from "@/components/builder/node-config-panel";
+import { DeployButton } from "@/components/deployment/deploy-button";
 import {
   BuilderNode,
   createBuilderNode,
@@ -205,6 +206,13 @@ function AgentBuilderCanvas({ agent }: AgentBuilderProps) {
           >
             Test workflow
           </Link>
+          <Link
+            href={`/agents/${agent.id}/executions`}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            History
+          </Link>
+          <DeployButton agentId={agent.id} />
           <button
             type="button"
             onClick={saveWorkflow}
