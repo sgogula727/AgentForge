@@ -67,6 +67,10 @@ def collect_graph_errors(workflow: WorkflowDefinition) -> list[str]:
             errors.append("Input node cannot have incoming edges")
         if node.type == "output" and outgoing[node.id]:
             errors.append(f"Output node {node.id} cannot have outgoing edges")
+        if node.type not in {"condition", "output"} and outgoing[node.id] != 1:
+            errors.append(f"Node {node.id} must have exactly one outgoing edge")
+        if node.type != "input" and incoming[node.id] == 0:
+            errors.append(f"Node {node.id} must have at least one incoming edge")
 
     errors.extend(condition_branch_errors(workflow))
 

@@ -13,7 +13,7 @@ class ExecutionResultModel(BaseModel):
 class NodeExecutionResult(ExecutionResultModel):
     node_id: str
     node_type: str
-    status: Literal["completed", "failed"]
+    status: Literal["completed", "failed", "skipped"]
     input: Any
     output: Any | None = None
     error_message: str | None = None

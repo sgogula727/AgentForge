@@ -4,12 +4,17 @@ from typing import Any, TypedDict, cast
 from langgraph.graph import END, START, StateGraph
 
 from app.providers import ModelProvider, ProviderResult, TokenUsage
+from app.tools import calculate, http_get
 from app.workflow.results import NodeExecutionResult, WorkflowExecutionResult
 from app.workflow.schemas import (
+    CalculatorToolConfig,
+    ConditionNode,
+    HttpGetToolConfig,
     InputNode,
     LlmNode,
     OutputNode,
     PromptNode,
+    ToolNode,
     WorkflowDefinition,
     WorkflowNode,
 )
@@ -26,6 +31,7 @@ class ExecutionState(TypedDict):
     final_output: str | None
     model_name: str | None
     usage: TokenUsage | None
+    condition_results: dict[str, bool]
 
 
 class WorkflowExecutionError(RuntimeError):
@@ -50,8 +56,7 @@ class WorkflowExecutor:
         input_value: str,
     ) -> WorkflowExecutionResult:
         definition = validate_workflow(workflow)
-        ordered_nodes = self._ordered_basic_nodes(definition)
-        graph = self._build_graph(definition, ordered_nodes)
+        graph = self._build_graph(definition)
         started_at = perf_counter()
         initial_state: ExecutionState = {
             "input_value": input_value,
@@ -63,6 +68,7 @@ class WorkflowExecutor:
             "final_output": None,
             "model_name": None,
             "usage": None,
+            "condition_results": {},
         }
         try:
             result = cast(ExecutionState, await graph.ainvoke(initial_state))
@@ -77,9 +83,21 @@ class WorkflowExecutor:
                 "Workflow completed without an output",
                 steps=result["steps"],
             )
+        completed_steps = {step.node_id: step for step in result["steps"]}
+        ordered_steps = [
+            completed_steps.get(node.id)
+            or NodeExecutionResult(
+                node_id=node.id,
+                node_type=node.type,
+                status="skipped",
+                input=None,
+                duration_ms=0,
+            )
+            for node in definition.nodes
+        ]
         return WorkflowExecutionResult(
             output=output,
-            steps=result["steps"],
+            steps=ordered_steps,
             model_name=result["model_name"],
             usage=result["usage"],
             duration_ms=round((perf_counter() - started_at) * 1000),
@@ -88,18 +106,41 @@ class WorkflowExecutor:
     def _build_graph(
         self,
         workflow: WorkflowDefinition,
-        ordered_nodes: list[WorkflowNode],
     ) -> Any:
         builder = StateGraph(ExecutionState)
-        for node in ordered_nodes:
-            builder.add_node(node.id, self._create_node_action(node))
-        builder.add_edge(START, ordered_nodes[0].id)
+        incoming: dict[str, list[str]] = {node.id: [] for node in workflow.nodes}
         for edge in workflow.edges:
-            builder.add_edge(edge.source, edge.target)
-        builder.add_edge(ordered_nodes[-1].id, END)
+            incoming[edge.target].append(edge.source)
+        for node in workflow.nodes:
+            builder.add_node(node.id, self._create_node_action(node, incoming[node.id]))
+        input_node = next(
+            node for node in workflow.nodes if isinstance(node, InputNode)
+        )
+        builder.add_edge(START, input_node.id)
+        for node in workflow.nodes:
+            outgoing = [edge for edge in workflow.edges if edge.source == node.id]
+            if isinstance(node, ConditionNode):
+                branches = {
+                    edge.source_handle: edge.target
+                    for edge in outgoing
+                    if edge.source_handle is not None
+                }
+                builder.add_conditional_edges(
+                    node.id,
+                    self._condition_route(node.id),
+                    {"true": branches["true"], "false": branches["false"]},
+                )
+            elif isinstance(node, OutputNode):
+                builder.add_edge(node.id, END)
+            else:
+                builder.add_edge(node.id, outgoing[0].target)
         return builder.compile()
 
-    def _create_node_action(self, node: WorkflowNode) -> Any:
+    def _create_node_action(
+        self,
+        node: WorkflowNode,
+        incoming_node_ids: list[str],
+    ) -> Any:
         async def action(state: ExecutionState) -> ExecutionState:
             count = state["execution_count"] + 1
             if count > MAX_EXECUTION_STEPS:
@@ -109,7 +150,7 @@ class WorkflowExecutor:
                     steps=state["steps"],
                 )
 
-            node_input = self._node_input(node, state)
+            node_input = self._node_input(node, state, incoming_node_ids)
             started_at = perf_counter()
             try:
                 output, updates = await self._execute_node(node, state)
@@ -146,6 +187,13 @@ class WorkflowExecutor:
 
         return action
 
+    @staticmethod
+    def _condition_route(node_id: str) -> Any:
+        def route(state: ExecutionState) -> str:
+            return "true" if state["condition_results"][node_id] else "false"
+
+        return route
+
     async def _execute_node(
         self,
         node: WorkflowNode,
@@ -178,8 +226,34 @@ class WorkflowExecutor:
                 node.config.model_dump(mode="json", by_alias=True),
             )
             return result["content"], self._provider_updates(result)
+        if isinstance(node, ToolNode):
+            if isinstance(node.config, CalculatorToolConfig):
+                expression = self._render_expression(
+                    node.config.expression,
+                    state["variables"],
+                    self._previous_output(state),
+                )
+                return calculate(expression), {}
+            if isinstance(node.config, HttpGetToolConfig):
+                response_text = await http_get(
+                    str(node.config.url),
+                    node.config.query_parameters,
+                    node.config.headers,
+                    node.config.timeout,
+                    node.config.max_response_size,
+                )
+                return response_text, {}
+        if isinstance(node, ConditionNode):
+            value = self._previous_output(state)
+            matched = self._evaluate_condition(
+                value,
+                node.config.operation,
+                node.config.comparison_value,
+            )
+            condition_results = {**state["condition_results"], node.id: matched}
+            return value, {"condition_results": condition_results}
         if isinstance(node, OutputNode):
-            output = str(self._previous_output(node, state))
+            output = str(self._previous_output(state))
             return output, {"final_output": output}
         raise WorkflowExecutionError(f"Node type {node.type} is not supported")
 
@@ -200,36 +274,58 @@ class WorkflowExecutor:
         }
 
     @staticmethod
-    def _node_input(node: WorkflowNode, state: ExecutionState) -> Any:
+    def _node_input(
+        node: WorkflowNode,
+        state: ExecutionState,
+        incoming_node_ids: list[str],
+    ) -> Any:
         if isinstance(node, InputNode):
             return state["input_value"]
         if isinstance(node, LlmNode):
             return state["messages"]
-        return WorkflowExecutor._previous_output(node, state)
+        for node_id in incoming_node_ids:
+            if node_id in state["node_outputs"]:
+                return state["node_outputs"][node_id]
+        return None
 
     @staticmethod
-    def _previous_output(node: WorkflowNode, state: ExecutionState) -> Any:
+    def _previous_output(state: ExecutionState) -> Any:
         outputs = state["node_outputs"]
         if not outputs:
             return None
         return next(reversed(outputs.values()))
 
     @staticmethod
-    def _ordered_basic_nodes(workflow: WorkflowDefinition) -> list[WorkflowNode]:
-        nodes_by_id = {node.id: node for node in workflow.nodes}
-        outgoing = {edge.source: edge.target for edge in workflow.edges}
-        input_node = next(node for node in workflow.nodes if node.type == "input")
-        ordered: list[WorkflowNode] = [input_node]
-        while ordered[-1].id in outgoing:
-            ordered.append(nodes_by_id[outgoing[ordered[-1].id]])
+    def _render_expression(
+        expression: str,
+        variables: dict[str, str],
+        previous_output: Any,
+    ) -> str:
+        values: dict[str, Any] = {**variables, "value": previous_output}
+        try:
+            return expression.format_map(values)
+        except (KeyError, ValueError) as error:
+            raise WorkflowExecutionError(
+                "Calculator expression contains an unknown variable"
+            ) from error
 
-        expected_types = ["input", "prompt", "llm", "output"]
-        if [node.type for node in ordered] != expected_types:
-            raise WorkflowExecutionError(
-                "Basic executor requires Input → Prompt → LLM → Output"
-            )
-        if len(workflow.edges) != 3:
-            raise WorkflowExecutionError(
-                "Basic executor requires a linear four-node workflow"
-            )
-        return ordered
+    @staticmethod
+    def _evaluate_condition(
+        value: Any,
+        operation: str,
+        comparison_value: str | None,
+    ) -> bool:
+        text = "" if value is None else str(value)
+        if operation == "equals":
+            return text == comparison_value
+        if operation == "does_not_equal":
+            return text != comparison_value
+        if operation == "contains":
+            return comparison_value is not None and comparison_value in text
+        if operation == "does_not_contain":
+            return comparison_value is not None and comparison_value not in text
+        if operation == "is_empty":
+            return text == ""
+        if operation == "is_not_empty":
+            return text != ""
+        raise WorkflowExecutionError("Condition operation is not supported")
