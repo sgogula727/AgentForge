@@ -5,6 +5,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+DeploymentStatus = Literal["active", "inactive"]
+
 
 class DeploymentSchema(BaseModel):
     model_config = ConfigDict(
@@ -20,8 +22,16 @@ class DeploymentRead(DeploymentSchema):
     agent_version_id: UUID
     version_number: int
     deployment_key: str
-    status: str
+    status: DeploymentStatus
     created_at: datetime
+
+
+class DeploymentPage(DeploymentSchema):
+    items: list[DeploymentRead]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
 
 
 class DeploymentInvokeRequest(DeploymentSchema):

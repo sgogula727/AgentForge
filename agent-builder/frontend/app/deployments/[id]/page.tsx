@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { InvokePanel } from "@/components/deployment/invoke-panel";
+import { DeactivateButton } from "@/components/deployment/deactivate-button";
 import { getAgent, getDeployment } from "@/lib/agents";
 
 type DeploymentPageProps = { params: Promise<{ id: string }> };
@@ -19,13 +20,13 @@ export default async function DeploymentPage({ params }: DeploymentPageProps) {
   return (
     <main className="min-h-screen bg-slate-100 px-6 py-10 text-slate-950">
       <div className="mx-auto max-w-5xl">
-        <Link href={`/agents/${deployment.agentId}`} className="text-sm font-semibold text-indigo-700 hover:text-indigo-900">Back to builder</Link>
+        <Link href={`/agents/${deployment.agentId}/deployments`} className="text-sm font-semibold text-indigo-700 hover:text-indigo-900">Back to deployments</Link>
         <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Immutable deployment</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight">{agent?.name ?? "Agent deployment"} version {deployment.versionNumber}</h1>
           </div>
-          <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold capitalize text-emerald-700">{deployment.status}</span>
+          <div className="flex items-center gap-3"><span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${deployment.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>{deployment.status}</span>{deployment.status === "active" ? <DeactivateButton deploymentId={deployment.id} /> : null}</div>
         </div>
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -44,7 +45,7 @@ export default async function DeploymentPage({ params }: DeploymentPageProps) {
             <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-50 p-4 text-xs text-slate-700">{JSON.stringify({ input: "User message" }, null, 2)}</pre>
           </section>
         </div>
-        <div className="mt-6"><InvokePanel deploymentKey={deployment.deploymentKey} /></div>
+        <div className="mt-6">{deployment.status === "active" ? <InvokePanel deploymentKey={deployment.deploymentKey} /> : <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm">This deployment key is inactive and cannot be invoked.</div>}</div>
       </div>
     </main>
   );

@@ -2,6 +2,7 @@ from app.schemas.agent import AgentCreate, AgentRead, AgentUpdate, WorkflowDocum
 from app.schemas.deployment import (
     DeploymentInvokeRequest,
     DeploymentInvokeResponse,
+    DeploymentPage,
     DeploymentRead,
 )
 from app.schemas.execution import (
@@ -20,6 +21,7 @@ __all__ = [
     "AgentUpdate",
     "DeploymentInvokeRequest",
     "DeploymentInvokeResponse",
+    "DeploymentPage",
     "DeploymentRead",
     "ExecutionPage",
     "ExecutionRead",

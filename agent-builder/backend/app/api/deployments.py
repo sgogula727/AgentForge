@@ -1,9 +1,9 @@
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
@@ -17,8 +17,10 @@ from app.redis import get_redis_client
 from app.schemas import (
     DeploymentInvokeRequest,
     DeploymentInvokeResponse,
+    DeploymentPage,
     DeploymentRead,
 )
+from app.schemas.deployment import DeploymentStatus
 from app.services import (
     DeploymentService,
     ExecutionRunFailed,
@@ -56,6 +58,58 @@ async def get_deployment(
     deployment = await load_deployment(session, Deployment.id == deployment_id)
     if deployment is None:
         raise HTTPException(status_code=404, detail="Deployment not found")
+    return deployment_response(deployment, deployment.agent_version.version_number)
+
+
+@router.get("/agents/{agent_id}/deployments", response_model=DeploymentPage)
+async def list_agent_deployments(
+    agent_id: UUID,
+    session: DatabaseSession,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(alias="pageSize", ge=1, le=50)] = 10,
+    deployment_status: Annotated[DeploymentStatus | None, Query(alias="status")] = None,
+) -> DeploymentPage:
+    if await session.get(Agent, agent_id) is None:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    filters = [Deployment.agent_id == agent_id]
+    if deployment_status is not None:
+        filters.append(Deployment.status == deployment_status)
+    total = await session.scalar(
+        select(func.count()).select_from(Deployment).where(*filters)
+    )
+    result = await session.scalars(
+        select(Deployment)
+        .options(selectinload(Deployment.agent_version))
+        .where(*filters)
+        .order_by(Deployment.created_at.desc(), Deployment.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    count = total or 0
+    return DeploymentPage(
+        items=[
+            deployment_response(item, item.agent_version.version_number)
+            for item in result.all()
+        ],
+        page=page,
+        page_size=page_size,
+        total=count,
+        total_pages=(count + page_size - 1) // page_size,
+    )
+
+
+@router.post("/deployments/{deployment_id}/deactivate", response_model=DeploymentRead)
+async def deactivate_deployment(
+    deployment_id: UUID,
+    session: DatabaseSession,
+) -> DeploymentRead:
+    deployment = await load_deployment(session, Deployment.id == deployment_id)
+    if deployment is None:
+        raise HTTPException(status_code=404, detail="Deployment not found")
+    if deployment.status == "active":
+        deployment.status = "inactive"
+        await session.commit()
+        await session.refresh(deployment)
     return deployment_response(deployment, deployment.agent_version.version_number)
 
 
@@ -130,6 +184,6 @@ def deployment_response(
         agent_version_id=deployment.agent_version_id,
         version_number=version_number,
         deployment_key=deployment.deployment_key,
-        status=deployment.status,
+        status=cast(DeploymentStatus, deployment.status),
         created_at=deployment.created_at,
     )

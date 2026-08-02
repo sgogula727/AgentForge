@@ -214,6 +214,7 @@ function AgentBuilderCanvas({ agent }: AgentBuilderProps) {
           >
             History
           </Link>
+          <Link href={`/agents/${agent.id}/deployments`} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Deployments</Link>
           <DeployButton agentId={agent.id} disabled={validationIssues.length > 0} />
           <button
             type="button"

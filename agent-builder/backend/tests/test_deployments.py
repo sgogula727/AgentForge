@@ -5,15 +5,62 @@ from typing import Any, cast
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 from pytest import MonkeyPatch
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deployments import invoke_deployment
+from app.api.deployments import (
+    deactivate_deployment,
+    invoke_deployment,
+    list_agent_deployments,
+)
 from app.main import app
 from app.providers import ModelProvider
 from app.schemas import DeploymentInvokeRequest, DeploymentRead
+
+
+def deployment_record(status: str = "active") -> SimpleNamespace:
+    return SimpleNamespace(
+        id=uuid4(),
+        agent_id=uuid4(),
+        agent_version_id=uuid4(),
+        agent_version=SimpleNamespace(version_number=3),
+        deployment_key="dep_public_key",
+        status=status,
+        created_at=datetime.now(UTC),
+    )
+
+
+class DeploymentScalars:
+    def __init__(self, deployments: list[SimpleNamespace]) -> None:
+        self.deployments = deployments
+
+    def all(self) -> list[SimpleNamespace]:
+        return self.deployments
+
+
+class DeploymentSession:
+    def __init__(self, deployments: list[SimpleNamespace]) -> None:
+        self.deployments = deployments
+        self.commits = 0
+        self.refreshes = 0
+
+    async def get(self, model: object, identity: object) -> object:
+        return SimpleNamespace(id=identity)
+
+    async def scalar(self, statement: object) -> int:
+        return 12
+
+    async def scalars(self, statement: object) -> DeploymentScalars:
+        return DeploymentScalars(self.deployments)
+
+    async def commit(self) -> None:
+        self.commits += 1
+
+    async def refresh(self, instance: object) -> None:
+        self.refreshes += 1
 
 
 def test_deployment_routes_are_registered() -> None:
@@ -22,6 +69,8 @@ def test_deployment_routes_are_registered() -> None:
     assert "post" in paths["/api/agents/{agent_id}/deploy"]
     assert "post" in paths["/api/deployments/{deployment_key}/invoke"]
     assert "get" in paths["/api/deployments/{deployment_id}"]
+    assert "get" in paths["/api/agents/{agent_id}/deployments"]
+    assert "post" in paths["/api/deployments/{deployment_id}/deactivate"]
 
 
 def test_deployment_schema_uses_camel_case() -> None:
@@ -46,6 +95,66 @@ def test_deployment_schema_uses_camel_case() -> None:
 def test_deployment_invocation_requires_input() -> None:
     with pytest.raises(ValidationError):
         DeploymentInvokeRequest.model_validate({"input": ""})
+
+
+def test_lists_paginated_deployments() -> None:
+    item = deployment_record()
+    session = DeploymentSession([item])
+
+    result = asyncio.run(
+        list_agent_deployments(
+            item.agent_id,
+            cast(AsyncSession, session),
+            page=2,
+            page_size=10,
+            deployment_status="active",
+        )
+    )
+
+    assert result.total == 12
+    assert result.total_pages == 2
+    assert result.page == 2
+    assert result.items[0].version_number == 3
+
+
+def test_deactivates_deployment(monkeypatch: MonkeyPatch) -> None:
+    deployment = deployment_record()
+    session = DeploymentSession([])
+
+    async def fake_load(*args: Any, **kwargs: Any) -> Any:
+        return deployment
+
+    monkeypatch.setattr("app.api.deployments.load_deployment", fake_load)
+    result = asyncio.run(
+        deactivate_deployment(deployment.id, cast(AsyncSession, session))
+    )
+
+    assert result.status == "inactive"
+    assert session.commits == 1
+    assert session.refreshes == 1
+
+
+def test_inactive_deployment_cannot_be_invoked(monkeypatch: MonkeyPatch) -> None:
+    deployment = deployment_record(status="inactive")
+
+    async def fake_load(*args: Any, **kwargs: Any) -> Any:
+        return deployment
+
+    monkeypatch.setattr("app.api.deployments.load_deployment", fake_load)
+    with pytest.raises(HTTPException) as captured:
+        asyncio.run(
+            invoke_deployment(
+                deployment.deployment_key,
+                DeploymentInvokeRequest(input="Hello"),
+                cast(AsyncSession, object()),
+                cast(Redis, object()),
+                cast(ModelProvider, object()),
+                None,
+            )
+        )
+
+    assert captured.value.status_code == 409
+    assert captured.value.detail == "Deployment is not active"
 
 
 def test_invokes_immutable_deployment(monkeypatch: MonkeyPatch) -> None:

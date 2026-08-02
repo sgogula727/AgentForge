@@ -4,6 +4,7 @@ import type {
   Agent,
   AgentCreateInput,
   Deployment,
+  DeploymentPage,
   Execution,
   ExecutionPage,
   WorkflowDocument,
@@ -122,6 +123,27 @@ export async function getDeployment(deploymentId: string): Promise<Deployment | 
     throw new Error(`Deployment request failed with status ${response.status}`);
   }
   return (await response.json()) as Deployment;
+}
+
+export async function getAgentDeployments(
+  agentId: string,
+  options: { page?: number; pageSize?: number; status?: string } = {},
+): Promise<DeploymentPage> {
+  const parameters = new URLSearchParams({
+    page: String(options.page ?? 1),
+    pageSize: String(options.pageSize ?? 10),
+  });
+  if (options.status) parameters.set("status", options.status);
+  const response = await fetch(`${backendApiUrl}/api/agents/${agentId}/deployments?${parameters}`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Deployment request failed with status ${response.status}`);
+  return (await response.json()) as DeploymentPage;
+}
+
+export async function deactivateDeployment(deploymentId: string): Promise<Response> {
+  return fetch(`${backendApiUrl}/api/deployments/${deploymentId}/deactivate`, {
+    method: "POST",
+    cache: "no-store",
+  });
 }
 
 export async function invokeDeployment(deploymentKey: string, input: string): Promise<Response> {

@@ -116,8 +116,16 @@ export type Deployment = {
   agentVersionId: string;
   versionNumber: number;
   deploymentKey: string;
-  status: string;
+  status: "active" | "inactive";
   createdAt: string;
+};
+
+export type DeploymentPage = {
+  items: Deployment[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
 };
 
 export type DeploymentInvokeResult = {
