@@ -15,3 +15,8 @@ export type Agent = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type AgentCreateInput = {
+  name: string;
+  description: string | null;
+};

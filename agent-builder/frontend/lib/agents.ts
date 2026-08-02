@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Agent } from "@/types/agent";
+import type { Agent, AgentCreateInput } from "@/types/agent";
 
 const backendApiUrl = process.env.BACKEND_API_URL ?? "http://localhost:8000";
 
@@ -14,4 +14,18 @@ export async function getAgents(): Promise<Agent[]> {
   }
 
   return (await response.json()) as Agent[];
+}
+
+export async function createAgent(payload: AgentCreateInput): Promise<Response> {
+  return fetch(`${backendApiUrl}/api/agents`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      userId: "00000000-0000-0000-0000-000000000001",
+      name: payload.name,
+      description: payload.description,
+      workflowJson: { nodes: [], edges: [] },
+    }),
+    cache: "no-store",
+  });
 }
