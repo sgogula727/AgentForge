@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
+from app.auth import get_current_user
 from app.database import get_database_session
 from app.main import app
 from app.models import Agent, User
@@ -65,25 +66,34 @@ def make_agent() -> Agent:
     )
 
 
-def override_database_session(session: FakeSession) -> None:
+def override_database_session(session: FakeSession, user: User | None = None) -> User:
+    current_user = user or User(
+        id=session.agents[0].user_id if session.agents else uuid4(),
+        email="owner@example.com",
+        created_at=datetime.now(UTC),
+    )
+
     async def override_session() -> AsyncIterator[FakeSession]:
         yield session
 
+    async def override_user() -> User:
+        return current_user
+
     app.dependency_overrides[get_database_session] = override_session
+    app.dependency_overrides[get_current_user] = override_user
+    return current_user
 
 
 def test_create_agent_returns_persisted_agent() -> None:
     session = FakeSession()
 
-    override_database_session(session)
+    user = override_database_session(session)
     client = TestClient(app)
-    user_id = uuid4()
 
     try:
         response = client.post(
             "/api/agents",
             json={
-                "userId": str(user_id),
                 "name": "Support agent",
                 "description": "Answers support questions",
                 "workflowJson": {"nodes": [], "edges": []},
@@ -93,11 +103,11 @@ def test_create_agent_returns_persisted_agent() -> None:
         app.dependency_overrides.clear()
 
     assert response.status_code == 201
-    assert response.json()["userId"] == str(user_id)
+    assert response.json()["userId"] == str(user.id)
     assert response.json()["name"] == "Support agent"
     assert response.json()["workflowJson"] == {"nodes": [], "edges": []}
     assert session.committed is True
-    assert [type(instance) for instance in session.added] == [User, Agent]
+    assert [type(instance) for instance in session.added] == [Agent]
 
 
 def test_list_agents_returns_serialized_agents() -> None:
@@ -127,14 +137,17 @@ def test_list_agents_returns_serialized_agents() -> None:
 
 
 def test_create_agent_rejects_invalid_payload() -> None:
+    override_database_session(FakeSession())
     client = TestClient(app)
     payload: dict[str, Any] = {
-        "userId": str(uuid4()),
         "name": "",
         "workflowJson": {"nodes": [], "edges": []},
     }
 
-    response = client.post("/api/agents", json=payload)
+    try:
+        response = client.post("/api/agents", json=payload)
+    finally:
+        app.dependency_overrides.clear()
 
     assert response.status_code == 422
 
@@ -212,3 +225,21 @@ def test_agent_routes_return_not_found() -> None:
     assert update_response.status_code == 404
     assert delete_response.status_code == 404
     assert get_response.json() == {"detail": "Agent not found"}
+
+
+def test_agent_is_hidden_from_another_user() -> None:
+    agent = make_agent()
+    other_user = User(
+        id=uuid4(),
+        email="other@example.com",
+        created_at=datetime.now(UTC),
+    )
+    override_database_session(FakeSession([agent]), other_user)
+    client = TestClient(app)
+    try:
+        response = client.get(f"/api/agents/{agent.id}")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Agent not found"}

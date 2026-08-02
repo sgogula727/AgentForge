@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.auth import CurrentUser
 from app.database import get_database_session
 from app.models import Agent, Execution
 from app.schemas import ExecutionPage, ExecutionRead
@@ -16,11 +17,14 @@ DatabaseSession = Annotated[AsyncSession, Depends(get_database_session)]
 
 
 @router.get("/executions/{execution_id}", response_model=ExecutionRead)
-async def get_execution(execution_id: UUID, session: DatabaseSession) -> Execution:
+async def get_execution(
+    execution_id: UUID, session: DatabaseSession, user: CurrentUser
+) -> Execution:
     result = await session.execute(
         select(Execution)
+        .join(Agent, Execution.agent_id == Agent.id)
         .options(selectinload(Execution.steps))
-        .where(Execution.id == execution_id)
+        .where(Execution.id == execution_id, Agent.user_id == user.id)
     )
     execution = result.scalar_one_or_none()
     if execution is None:
@@ -35,11 +39,13 @@ async def get_execution(execution_id: UUID, session: DatabaseSession) -> Executi
 async def list_agent_executions(
     agent_id: UUID,
     session: DatabaseSession,
+    user: CurrentUser,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(alias="pageSize", ge=1, le=50)] = 10,
     execution_status: Annotated[ExecutionStatus | None, Query(alias="status")] = None,
 ) -> ExecutionPage:
-    if await session.get(Agent, agent_id) is None:
+    agent = await session.get(Agent, agent_id)
+    if agent is None or agent.user_id != user.id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Agent not found",

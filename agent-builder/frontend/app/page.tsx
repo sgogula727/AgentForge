@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { AgentCard } from "@/components/agent-card";
-import { getAgents } from "@/lib/agents";
+import { LogoutButton } from "@/components/auth/logout-button";
+import { getAgents, getCurrentUser } from "@/lib/agents";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,8 @@ async function loadAgents() {
 }
 
 export default async function Home() {
+  const user = await getCurrentUser();
+  if (user === null) redirect("/login");
   const { agents, unavailable } = await loadAgents();
 
   return (
@@ -26,9 +30,7 @@ export default async function Home() {
             </span>
             Visual Agent Builder
           </Link>
-          <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">
-            Mistral workspace
-          </span>
+          <div className="flex items-center gap-4"><span className="text-xs font-medium text-slate-600">{user.email}</span><LogoutButton /></div>
         </div>
       </header>
 

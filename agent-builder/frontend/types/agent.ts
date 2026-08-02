@@ -1,5 +1,11 @@
 export type AgentStatus = "draft" | "active" | "archived";
 
+export type User = {
+  id: string;
+  email: string;
+  createdAt: string;
+};
+
 export type WorkflowNodeType =
   | "input"
   | "prompt"

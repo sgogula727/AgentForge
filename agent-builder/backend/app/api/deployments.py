@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.auth import CurrentUser
 from app.database import get_database_session
 from app.models import Agent, Deployment
 from app.providers import ModelProvider
@@ -36,9 +37,11 @@ ModelProviderDependency = Annotated[ModelProvider, Depends(get_model_provider)]
 
 
 @router.post("/agents/{agent_id}/deploy", response_model=DeploymentRead)
-async def deploy_agent(agent_id: UUID, session: DatabaseSession) -> DeploymentRead:
+async def deploy_agent(
+    agent_id: UUID, session: DatabaseSession, user: CurrentUser
+) -> DeploymentRead:
     agent = await session.get(Agent, agent_id)
-    if agent is None:
+    if agent is None or agent.user_id != user.id:
         raise HTTPException(status_code=404, detail="Agent not found")
     try:
         deployment, version_number = await DeploymentService(session).create(agent)
@@ -54,9 +57,10 @@ async def deploy_agent(agent_id: UUID, session: DatabaseSession) -> DeploymentRe
 async def get_deployment(
     deployment_id: UUID,
     session: DatabaseSession,
+    user: CurrentUser,
 ) -> DeploymentRead:
     deployment = await load_deployment(session, Deployment.id == deployment_id)
-    if deployment is None:
+    if deployment is None or deployment.agent.user_id != user.id:
         raise HTTPException(status_code=404, detail="Deployment not found")
     return deployment_response(deployment, deployment.agent_version.version_number)
 
@@ -65,11 +69,13 @@ async def get_deployment(
 async def list_agent_deployments(
     agent_id: UUID,
     session: DatabaseSession,
+    user: CurrentUser,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(alias="pageSize", ge=1, le=50)] = 10,
     deployment_status: Annotated[DeploymentStatus | None, Query(alias="status")] = None,
 ) -> DeploymentPage:
-    if await session.get(Agent, agent_id) is None:
+    agent = await session.get(Agent, agent_id)
+    if agent is None or agent.user_id != user.id:
         raise HTTPException(status_code=404, detail="Agent not found")
     filters = [Deployment.agent_id == agent_id]
     if deployment_status is not None:
@@ -102,9 +108,10 @@ async def list_agent_deployments(
 async def deactivate_deployment(
     deployment_id: UUID,
     session: DatabaseSession,
+    user: CurrentUser,
 ) -> DeploymentRead:
     deployment = await load_deployment(session, Deployment.id == deployment_id)
-    if deployment is None:
+    if deployment is None or deployment.agent.user_id != user.id:
         raise HTTPException(status_code=404, detail="Deployment not found")
     if deployment.status == "active":
         deployment.status = "inactive"

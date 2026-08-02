@@ -1,11 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const backendUrl = process.env.PLAYWRIGHT_BACKEND_URL ?? "http://localhost:8000";
 
-test("builds, runs, deploys, and invokes a workflow", async ({ page, request }) => {
-  const created = await request.post(`${backendUrl}/api/agents`, {
+async function signIn(page: Page, email: string) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL("/");
+}
+
+test("builds, runs, deploys, and invokes a workflow", async ({ page }) => {
+  await signIn(page, `browser-${Date.now()}@example.com`);
+  const created = await page.request.post(`${backendUrl}/api/agents`, {
     data: {
-      userId: "00000000-0000-0000-0000-000000000001",
       name: `Browser workflow ${Date.now()}`,
       workflowJson: {
         nodes: [
@@ -52,11 +59,12 @@ test("builds, runs, deploys, and invokes a workflow", async ({ page, request }) 
     await expect(page.getByRole("heading", { name: "Node execution steps" })).toBeVisible();
     await expect(page.getByRole("heading", { name: /tool-1/ })).toBeVisible();
   } finally {
-    await request.delete(`${backendUrl}/api/agents/${agent.id}`);
+    await page.request.delete(`${backendUrl}/api/agents/${agent.id}`);
   }
 });
 
 test("shows actionable validation for an empty workflow", async ({ page }) => {
+  await signIn(page, `validation-${Date.now()}@example.com`);
   await page.goto("/agents/new");
   await page.getByLabel("Agent name").fill(`Invalid workflow ${Date.now()}`);
   await page.getByRole("button", { name: "Create agent" }).click();

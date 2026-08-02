@@ -22,7 +22,6 @@ class WorkflowDocument(SchemaModel):
 
 
 class AgentCreate(SchemaModel):
-    user_id: UUID
     name: str = Field(min_length=1, max_length=255, pattern=r".*\S.*")
     description: str | None = None
     workflow_json: WorkflowDocument

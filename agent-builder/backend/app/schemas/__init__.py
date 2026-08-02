@@ -1,4 +1,5 @@
 from app.schemas.agent import AgentCreate, AgentRead, AgentUpdate, WorkflowDocument
+from app.schemas.auth import LoginRequest, UserRead
 from app.schemas.deployment import (
     DeploymentInvokeRequest,
     DeploymentInvokeResponse,
@@ -26,5 +27,7 @@ __all__ = [
     "ExecutionPage",
     "ExecutionRead",
     "ExecutionStepRead",
+    "LoginRequest",
+    "UserRead",
     "WorkflowDocument",
 ]

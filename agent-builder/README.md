@@ -16,7 +16,7 @@ Create a local environment file:
 cp .env.example .env
 ```
 
-Set `MISTRAL_API_KEY` and `MISTRAL_MODEL` in `.env`, then start the stack:
+Set `MISTRAL_API_KEY`, `MISTRAL_MODEL`, and a long random `AUTH_SECRET` in `.env`, then start the stack:
 
 ```bash
 docker compose up --build
@@ -47,6 +47,10 @@ PostgreSQL data remains in the `postgres_data` volume. Remove that volume only w
 7. Return to the builder and select Deploy.
 
 LLM nodes use only Mistral. The model field must contain a model available to the configured Mistral account.
+
+The MVP workspace login uses an email and a signed HTTP-only session cookie. It separates user data but does not verify email ownership, so replace it with a production identity provider before exposing the builder publicly. Set `AUTH_COOKIE_SECURE=true` when serving over HTTPS.
+
+On the first login after upgrading from the pre-authentication MVP, the submitted email claims the legacy local workspace so existing agents remain accessible.
 
 ## Invoke a deployment
 
@@ -137,6 +141,8 @@ Terminate TLS at the hosting platform or reverse proxy. Restrict public access t
 ## Security behavior
 
 - Mistral credentials remain backend-only.
+- Agent, deployment, and execution management is scoped to the signed-in user.
+- Session cookies are signed, HTTP-only, same-site, and time-limited.
 - Calculator expressions cannot execute Python or JavaScript.
 - HTTP tools accept only HTTP and HTTPS, block non-public destinations, revalidate redirects, limit redirects, enforce timeouts, and cap response size.
 - Workflow execution is limited to 20 executed nodes.

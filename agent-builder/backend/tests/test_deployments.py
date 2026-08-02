@@ -22,11 +22,13 @@ from app.schemas import DeploymentInvokeRequest, DeploymentRead
 
 
 def deployment_record(status: str = "active") -> SimpleNamespace:
+    user_id = uuid4()
     return SimpleNamespace(
         id=uuid4(),
         agent_id=uuid4(),
         agent_version_id=uuid4(),
         agent_version=SimpleNamespace(version_number=3),
+        agent=SimpleNamespace(user_id=user_id),
         deployment_key="dep_public_key",
         status=status,
         created_at=datetime.now(UTC),
@@ -42,13 +44,14 @@ class DeploymentScalars:
 
 
 class DeploymentSession:
-    def __init__(self, deployments: list[SimpleNamespace]) -> None:
+    def __init__(self, deployments: list[SimpleNamespace], user_id: object) -> None:
         self.deployments = deployments
+        self.user_id = user_id
         self.commits = 0
         self.refreshes = 0
 
     async def get(self, model: object, identity: object) -> object:
-        return SimpleNamespace(id=identity)
+        return SimpleNamespace(id=identity, user_id=self.user_id)
 
     async def scalar(self, statement: object) -> int:
         return 12
@@ -99,12 +102,14 @@ def test_deployment_invocation_requires_input() -> None:
 
 def test_lists_paginated_deployments() -> None:
     item = deployment_record()
-    session = DeploymentSession([item])
+    user: Any = SimpleNamespace(id=item.agent.user_id)
+    session = DeploymentSession([item], user.id)
 
     result = asyncio.run(
         list_agent_deployments(
             item.agent_id,
             cast(AsyncSession, session),
+            user,
             page=2,
             page_size=10,
             deployment_status="active",
@@ -119,14 +124,15 @@ def test_lists_paginated_deployments() -> None:
 
 def test_deactivates_deployment(monkeypatch: MonkeyPatch) -> None:
     deployment = deployment_record()
-    session = DeploymentSession([])
+    user: Any = SimpleNamespace(id=deployment.agent.user_id)
+    session = DeploymentSession([], user.id)
 
     async def fake_load(*args: Any, **kwargs: Any) -> Any:
         return deployment
 
     monkeypatch.setattr("app.api.deployments.load_deployment", fake_load)
     result = asyncio.run(
-        deactivate_deployment(deployment.id, cast(AsyncSession, session))
+        deactivate_deployment(deployment.id, cast(AsyncSession, session), user)
     )
 
     assert result.status == "inactive"

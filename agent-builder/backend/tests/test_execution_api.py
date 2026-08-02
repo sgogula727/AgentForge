@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
@@ -13,6 +13,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.agents import run_agent
+from app.auth import get_current_user
 from app.database import get_database_session
 from app.main import app
 from app.providers import ModelProvider
@@ -32,14 +33,23 @@ class EmptyScalars:
 
 
 class PaginationSession:
+    user_id = uuid4()
+
     async def get(self, model: object, identity: object) -> object:
-        return SimpleNamespace(id=identity)
+        return SimpleNamespace(id=identity, user_id=self.user_id)
 
     async def scalar(self, statement: object) -> int:
         return 21
 
     async def scalars(self, statement: object) -> EmptyScalars:
         return EmptyScalars()
+
+
+def override_authenticated_user(user_id: object) -> None:
+    async def override_user() -> object:
+        return SimpleNamespace(id=user_id)
+
+    app.dependency_overrides[get_current_user] = override_user
 
 
 def test_execution_routes_are_registered() -> None:
@@ -55,6 +65,7 @@ def test_execution_history_is_paginated() -> None:
         yield PaginationSession()
 
     app.dependency_overrides[get_database_session] = override_session
+    override_authenticated_user(PaginationSession.user_id)
     client = TestClient(app)
     try:
         response = client.get(
@@ -78,6 +89,7 @@ def test_execution_history_rejects_invalid_filters() -> None:
         yield PaginationSession()
 
     app.dependency_overrides[get_database_session] = override_session
+    override_authenticated_user(PaginationSession.user_id)
     client = TestClient(app)
     try:
         response = client.get(
@@ -111,7 +123,8 @@ def test_run_route_returns_structured_execution_failure(
     monkeypatch: MonkeyPatch,
 ) -> None:
     execution_id = uuid4()
-    agent = SimpleNamespace(id=uuid4())
+    user = cast(Any, SimpleNamespace(id=uuid4()))
+    agent = SimpleNamespace(id=uuid4(), user_id=user.id)
 
     class FakeSession:
         async def get(self, model: object, identity: object) -> object:
@@ -133,6 +146,7 @@ def test_run_route_returns_structured_execution_failure(
                 cast(AsyncSession, FakeSession()),
                 cast(Redis, object()),
                 cast(ModelProvider, object()),
+                user,
                 None,
             )
         )

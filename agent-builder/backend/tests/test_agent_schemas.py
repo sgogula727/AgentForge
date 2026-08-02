@@ -9,17 +9,13 @@ from app.schemas import AgentCreate, AgentRead, AgentUpdate
 
 
 def test_agent_create_accepts_camel_case_workflow() -> None:
-    user_id = uuid4()
-
     agent = AgentCreate.model_validate(
         {
-            "userId": str(user_id),
             "name": "Support agent",
             "workflowJson": {"nodes": [], "edges": []},
         }
     )
 
-    assert agent.user_id == user_id
     assert agent.status == "draft"
     assert agent.model_dump(by_alias=True)["workflowJson"] == {
         "nodes": [],
@@ -31,23 +27,19 @@ def test_agent_create_accepts_camel_case_workflow() -> None:
     "payload",
     [
         {
-            "userId": str(uuid4()),
             "name": "   ",
             "workflowJson": {"nodes": [], "edges": []},
         },
         {
-            "userId": str(uuid4()),
             "name": "Agent",
             "workflowJson": {"nodes": "invalid", "edges": []},
         },
         {
-            "userId": str(uuid4()),
             "name": "Agent",
             "workflowJson": {"nodes": [], "edges": []},
             "status": "unknown",
         },
         {
-            "userId": str(uuid4()),
             "name": "Agent",
             "workflowJson": {"nodes": [], "edges": []},
             "unexpected": True,
