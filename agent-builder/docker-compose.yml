@@ -2,6 +2,8 @@ services:
   frontend:
     build:
       context: ./frontend
+    environment:
+      BACKEND_API_URL: ${BACKEND_API_URL:-http://backend:8000}
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
     depends_on:
