@@ -2,15 +2,28 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_database_session
 from app.models import Agent, User
-from app.schemas import AgentCreate, AgentRead, AgentUpdate
+from app.providers import ModelProvider
+from app.providers.dependencies import get_model_provider
+from app.redis import get_redis_client
+from app.schemas import (
+    AgentCreate,
+    AgentRead,
+    AgentRunRequest,
+    AgentRunResponse,
+    AgentUpdate,
+)
+from app.services import ExecutionRunFailed, ExecutionService, TemporaryStateUnavailable
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 DatabaseSession = Annotated[AsyncSession, Depends(get_database_session)]
+RedisClient = Annotated[Redis, Depends(get_redis_client)]
+ModelProviderDependency = Annotated[ModelProvider, Depends(get_model_provider)]
 
 
 async def get_agent_or_404(agent_id: UUID, session: AsyncSession) -> Agent:
@@ -49,6 +62,34 @@ async def list_agents(session: DatabaseSession) -> list[Agent]:
         select(Agent).order_by(Agent.created_at.desc(), Agent.id.desc())
     )
     return list(result.all())
+
+
+@router.post("/{agent_id}/run", response_model=AgentRunResponse)
+async def run_agent(
+    agent_id: UUID,
+    payload: AgentRunRequest,
+    session: DatabaseSession,
+    redis: RedisClient,
+    provider: ModelProviderDependency,
+) -> AgentRunResponse:
+    agent = await get_agent_or_404(agent_id, session)
+    service = ExecutionService(session, redis, provider)
+    try:
+        return await service.run(agent, payload.input)
+    except TemporaryStateUnavailable as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(error),
+        ) from error
+    except ExecutionRunFailed as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "executionId": str(error.execution_id),
+                "status": "failed",
+                "error": str(error),
+            },
+        ) from error
 
 
 @router.get("/{agent_id}", response_model=AgentRead)

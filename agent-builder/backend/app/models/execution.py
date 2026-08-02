@@ -54,4 +54,5 @@ class Execution(Base):
     steps: Mapped[list[ExecutionStep]] = relationship(
         back_populates="execution",
         cascade="all, delete-orphan",
+        order_by="ExecutionStep.created_at",
     )
