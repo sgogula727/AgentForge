@@ -1,8 +1,32 @@
 export type AgentStatus = "draft" | "active" | "archived";
 
+export type WorkflowNodeType =
+  | "input"
+  | "prompt"
+  | "llm"
+  | "tool"
+  | "condition"
+  | "output";
+
+export type WorkflowNodeConfig = Record<string, unknown>;
+
+export type WorkflowNode = {
+  id: string;
+  type: WorkflowNodeType;
+  position: { x: number; y: number };
+  config: WorkflowNodeConfig;
+};
+
+export type WorkflowEdge = {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: "true" | "false";
+};
+
 export type WorkflowDocument = {
-  nodes: Record<string, unknown>[];
-  edges: Record<string, unknown>[];
+  nodes: WorkflowNode[];
+  edges: WorkflowEdge[];
 };
 
 export type Agent = {
