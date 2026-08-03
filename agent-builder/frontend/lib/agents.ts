@@ -13,7 +13,14 @@ import type {
   WorkflowDocument,
 } from "@/types/agent";
 
-const backendApiUrl = process.env.BACKEND_API_URL ?? "http://localhost:8000";
+function normalizeBackendUrl(value: string): string {
+  if (value.startsWith("http://") || value.startsWith("https://")) return value;
+  return `http://${value}`;
+}
+
+const backendApiUrl = normalizeBackendUrl(
+  process.env.BACKEND_API_URL ?? "http://localhost:8000",
+);
 
 async function backendFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const cookie = (await cookies()).toString();

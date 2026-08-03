@@ -97,13 +97,29 @@ npm run build
 npm run test:e2e
 ```
 
-The backend suite currently contains 97 passing tests. GitHub Actions also validates the frontend production build and the Dockerized browser workflow.
+The backend suite currently contains 100 passing tests. GitHub Actions also validates the frontend production build and the Dockerized browser workflow.
 
 ## Performance
 
 Two local Docker trials completed 800 persisted calculator workflow invocations with no measured errors. Peak observed throughput was 139 requests per second, with sequential median workflow latency of 8 to 9 milliseconds. These figures measure local orchestration and persistence performance without Mistral generation latency and are not production capacity guarantees.
 
 See the [benchmark report](agent-builder/docs/benchmarks/local-apple-silicon.md) for the workload, full results, and limitations.
+
+## Deploy to Render
+
+The root `render.yaml` Blueprint provisions the frontend, backend, PostgreSQL, and Redis-compatible Key Value service.
+
+1. Create a [Render](https://render.com) account and connect GitHub.
+2. Select **New**, then **Blueprint**.
+3. Choose the `sgogula727/AgentForge` repository.
+4. Confirm the resources defined in `render.yaml`.
+5. Enter `MISTRAL_API_KEY` and `MISTRAL_MODEL` when Render requests them.
+6. Apply the Blueprint and wait for both web services to become healthy.
+7. Open the `agentforge-web` URL shown by Render.
+
+Render generates `AUTH_SECRET`, keeps PostgreSQL and Redis off the public network, runs database migrations before the API starts, and enables secure authentication cookies. The frontend communicates with the API through Render's private network.
+
+The Blueprint uses free instances for an initial demo. Free web services sleep after 15 minutes without traffic, and free PostgreSQL expires after 30 days. Upgrade the service and datastore plans in Render before treating the deployment as persistent or production-ready.
 
 ## Security
 

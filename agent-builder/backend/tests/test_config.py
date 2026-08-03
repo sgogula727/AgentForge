@@ -1,6 +1,7 @@
+import pytest
 from pytest import MonkeyPatch
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 
 
 def test_settings_read_environment_and_mask_secrets(monkeypatch: MonkeyPatch) -> None:
@@ -30,3 +31,30 @@ def test_settings_read_environment_and_mask_secrets(monkeypatch: MonkeyPatch) ->
     assert "test-auth-secret" not in repr(settings)
 
     get_settings.cache_clear()
+
+
+@pytest.mark.parametrize(
+    ("database_url", "expected"),
+    [
+        (
+            "postgres://user:password@database:5432/app",
+            "postgresql+psycopg://user:password@database:5432/app",
+        ),
+        (
+            "postgresql://user:password@database:5432/app",
+            "postgresql+psycopg://user:password@database:5432/app",
+        ),
+        (
+            "postgresql+psycopg://user:password@database:5432/app",
+            "postgresql+psycopg://user:password@database:5432/app",
+        ),
+    ],
+)
+def test_settings_normalize_postgres_driver(
+    monkeypatch: MonkeyPatch,
+    database_url: str,
+    expected: str,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+
+    assert Settings().database_url == expected

@@ -1,0 +1,74 @@
+services:
+  - type: web
+    name: agentforge-api
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: agent-builder/backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: /bin/sh -c 'alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}'
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: agentforge-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: agentforge-redis
+          property: connectionString
+      - key: MISTRAL_API_KEY
+        sync: false
+      - key: MISTRAL_MODEL
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTH_COOKIE_SECURE
+        value: true
+      - key: AUTH_SESSION_HOURS
+        value: 24
+      - key: RATE_LIMIT_REQUESTS
+        value: 30
+      - key: RATE_LIMIT_WINDOW_SECONDS
+        value: 60
+
+  - type: web
+    name: agentforge-web
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: agent-builder/frontend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: BACKEND_API_URL
+        fromService:
+          type: web
+          name: agentforge-api
+          property: hostport
+
+  - type: keyvalue
+    name: agentforge-redis
+    plan: free
+    region: oregon
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+    persistenceMode: off
+
+databases:
+  - name: agentforge-postgres
+    plan: free
+    region: oregon
+    databaseName: agentforge
+    user: agentforge
+    postgresMajorVersion: "17"
+    ipAllowList: []
