@@ -110,9 +110,9 @@ Backend:
 
 ```bash
 cd backend
-ruff format --check app tests
-ruff check app tests
-mypy app tests
+ruff format --check app benchmarks tests
+ruff check app benchmarks tests
+mypy app benchmarks tests
 pytest
 ```
 
@@ -141,6 +141,25 @@ docker compose ps
 Build the frontend and backend images from their Dockerfiles, provide production PostgreSQL and Redis URLs, run `alembic upgrade head` as a release step, and then start the backend and frontend containers. Use a secret manager for `MISTRAL_API_KEY` and database credentials. Do not place credentials in images, source control, or frontend environment variables.
 
 Terminate TLS at the hosting platform or reverse proxy. Restrict public access to PostgreSQL and Redis. The included Compose file is intended for local development and exposes database ports for convenience.
+
+## Performance benchmarking
+
+The benchmark runner creates a temporary calculator deployment, measures health and persisted deployment requests at multiple concurrency levels, verifies every response, and deletes the temporary agent with its executions afterward.
+
+Run it against a backend with a test-only raised rate limit so the production limiter does not distort capacity measurements:
+
+```bash
+cd backend
+python -m benchmarks.deployment_load \
+  --base-url http://localhost:8001 \
+  --health-requests 200 \
+  --workflow-requests 100 \
+  --concurrency 1 5 10 25
+```
+
+Results report requests per second, error rate, and minimum, mean, p50, p95, p99, and maximum latency. These numbers measure the specific machine and container configuration used for the run and are not production guarantees.
+
+See the [local Apple Silicon benchmark](docs/benchmarks/local-apple-silicon.md) for the measured MVP baseline, methodology, and limitations.
 
 ## Security behavior
 

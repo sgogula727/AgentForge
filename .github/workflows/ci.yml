@@ -32,11 +32,11 @@ jobs:
       - name: Install backend dependencies
         run: pip install --disable-pip-version-check -r requirements-dev.txt
       - name: Check formatting
-        run: ruff format --check app tests
+        run: ruff format --check app benchmarks tests
       - name: Lint backend
-        run: ruff check app tests
+        run: ruff check app benchmarks tests
       - name: Type check backend
-        run: mypy app tests
+        run: mypy app benchmarks tests
       - name: Test backend
         run: pytest
 
