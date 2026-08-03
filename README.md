@@ -6,7 +6,7 @@ AgentForge is an open-source visual builder for creating, testing, and deploying
 
 - Visual workflow editing with React Flow
 - Input, Prompt, LLM, Tool, Condition, and Output nodes
-- Mistral-only language-model integration
+- Mistral-only language-model integration (for now, more models to come)
 - Calculator and restricted HTTP GET tools
 - LangGraph workflow execution
 - Node-level execution history, latency, errors, and token usage
