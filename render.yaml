@@ -53,7 +53,7 @@ services:
         fromService:
           type: web
           name: agentforge-api
-          property: hostport
+          envVarKey: RENDER_EXTERNAL_URL
 
   - type: keyvalue
     name: agentforge-redis

@@ -117,7 +117,7 @@ The root `render.yaml` Blueprint provisions the frontend, backend, PostgreSQL, a
 6. Apply the Blueprint and wait for both web services to become healthy.
 7. Open the `agentforge-web` URL shown by Render.
 
-Render generates `AUTH_SECRET`, keeps PostgreSQL and Redis off the public network, runs database migrations before the API starts, and enables secure authentication cookies. The frontend communicates with the API through Render's private network.
+Render generates `AUTH_SECRET`, keeps PostgreSQL and Redis off the public network, runs database migrations before the API starts, and enables secure authentication cookies. On the free plan, the frontend communicates with the API through its generated HTTPS URL because free web services cannot receive private-network traffic.
 
 The Blueprint uses free instances for an initial demo. Free web services sleep after 15 minutes without traffic, and free PostgreSQL expires after 30 days. Upgrade the service and datastore plans in Render before treating the deployment as persistent or production-ready.
 
