@@ -7,7 +7,6 @@ services:
     rootDir: agent-builder/backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: /bin/sh -c 'alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}'
     healthCheckPath: /api/health
     autoDeployTrigger: checksPass
     envVars:
