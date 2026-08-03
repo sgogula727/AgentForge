@@ -3,7 +3,7 @@ import "@xyflow/react/dist/style.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Visual Agent Builder",
+  title: "AgentForge",
   description: "Build, test, and deploy visual agent workflows",
 };
 

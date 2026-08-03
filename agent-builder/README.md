@@ -1,6 +1,6 @@
-# Visual Agent Builder
+# AgentForge
 
-[![CI](https://github.com/sgogula727/AIAgentBuilder/actions/workflows/ci.yml/badge.svg)](https://github.com/sgogula727/AIAgentBuilder/actions/workflows/ci.yml)
+[![CI](https://github.com/sgogula727/AgentForge/actions/workflows/ci.yml/badge.svg)](https://github.com/sgogula727/AgentForge/actions/workflows/ci.yml)
 
 An open-source visual workflow builder for Mistral-powered agents. The MVP supports Input, Prompt, LLM, Calculator, HTTP GET, Condition, and Output nodes with PostgreSQL persistence, Redis temporary state, immutable deployments, and API invocation.
 

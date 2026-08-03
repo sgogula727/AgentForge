@@ -1,4 +1,4 @@
-# Visual Agent Builder
+# AgentForge
 
 An open-source project for building visual Mistral workflows.
 

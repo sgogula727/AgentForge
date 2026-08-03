@@ -26,9 +26,9 @@ export default async function Home() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-8">
           <Link href="/" className="flex items-center gap-3 font-semibold tracking-tight">
             <span className="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">
-              VA
+              AF
             </span>
-            Visual Agent Builder
+            AgentForge
           </Link>
           <div className="flex items-center gap-4"><span className="text-xs font-medium text-slate-600">{user.email}</span><LogoutButton /></div>
         </div>
