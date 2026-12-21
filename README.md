@@ -57,6 +57,12 @@ Database migrations run automatically before the backend starts. Stop the stack 
 docker compose down
 ```
 
+## Try four local agents
+
+From `agent-builder`, run `docker compose exec -T backend python - < demo.py` after startup. Sign in at http://localhost:3000 with `demo@example.com`. The script preserves existing drafts and skips agents with deployment history.
+
+Try **Double a number** with `21`, **Ticket routing** with `urgent delivery` or `general inquiry`, **HTTP status lookup** with `go`, and **Mistral summary** with a paragraph. The last two require outbound access. Summaries use your configured Mistral account.
+
 ## Build and deploy a workflow
 
 1. Sign in and create an agent.
