@@ -111,6 +111,8 @@ Two local Docker trials completed 800 persisted calculator workflow invocations 
 
 See the [benchmark report](agent-builder/docs/benchmarks/local-apple-silicon.md) for the workload, full results, and limitations.
 
+The [December verification](agent-builder/docs/benchmarks/2026-12-21.md) completed 1,600 measured calculator requests with zero failures and a peak of 67.18 requests per second under mixed local load.
+
 ## Deploy to Render
 
 The root `render.yaml` Blueprint provisions the frontend, backend, PostgreSQL, and Redis-compatible Key Value service.
