@@ -1,6 +1,7 @@
 """Run with docker compose exec -T backend python - < demo.py."""
 
 import os
+import sys
 
 import httpx
 
@@ -43,7 +44,13 @@ agents = [
         ("llm", {"model": os.environ["MISTRAL_MODEL"], "maxTokens": 120}))),
 ]
 
-with httpx.Client(base_url="http://127.0.0.1:8000/api/") as client:
+base_url = "http://127.0.0.1:8000/api/"
+if sys.argv[1:] == ["--vercel"]:
+    base_url = "https://agentforge-api-sg727.vercel.app/api/"
+elif sys.argv[1:]:
+    raise SystemExit("Usage: python demo.py [--vercel]")
+
+with httpx.Client(base_url=base_url, timeout=30) as client:
     client.post("auth/login", json={"email": "demo@example.com"}).raise_for_status()
     existing = {a["name"]: a for a in client.get("agents").raise_for_status().json()}
     for name, description, graph in agents:
