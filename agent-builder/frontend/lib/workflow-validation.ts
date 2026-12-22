@@ -56,7 +56,7 @@ export function validateWorkflow(workflow: WorkflowDocument): WorkflowIssue[] {
     } else if (node.type !== "output" && edges.length !== 1) {
       issues.push({ nodeId: node.id, message: "Node requires one outgoing connection" });
     }
-    if (node.type !== "condition" && edges.some((edge) => edge.sourceHandle !== undefined)) issues.push({ nodeId: node.id, message: "Only Condition nodes can use branch handles" });
+    if (node.type !== "condition" && edges.some((edge) => edge.sourceHandle != null)) issues.push({ nodeId: node.id, message: "Only Condition nodes can use branch handles" });
   }
   if (inputs.length === 1) {
     const reachable = new Set<string>();

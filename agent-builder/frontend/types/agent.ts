@@ -27,7 +27,7 @@ export type WorkflowEdge = {
   id: string;
   source: string;
   target: string;
-  sourceHandle?: "true" | "false";
+  sourceHandle?: "true" | "false" | null;
 };
 
 export type WorkflowDocument = {
